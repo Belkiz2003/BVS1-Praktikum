@@ -1,0 +1,63 @@
+Aufgabe 1: Manuelles Gantt-Diagramm
+===================================
+Testdaten:
+Job 1 (A): Ankunft 0, Dauer 5
+Job 2 (B): Ankunft 1, Dauer 3
+Job 3 (C): Ankunft 2, Dauer 8
+Job 4 (D): Ankunft 3, Dauer 6
+Job 5 (E): Ankunft 4, Dauer 2
+
+Legende: [X] = Job läuft, . = Job wartet, | = Zeitschritt
+
+1. FIFO (First-In-First-Out)
+----------------------------
+Reihenfolge strikt nach Ankunft: 1 -> 2 -> 3 -> 4 -> 5
+
+Zeit: 0123456789012345678901234
+Job 1: [XXXXX]................... (0-5)
+Job 2: .[XXX]................ (5-8)
+Job 3: ....[XXXXXXXX]........ (8-16)
+Job 4: ............[XXXXXX].. (16-22)
+Job 5: ..................[XX] (22-24)
+
+2. SJF (Shortest Job First) - Non-Preemptive
+--------------------------------------------
+Entscheidungen:
+t=0: Nur Job 1 da -> Job 1 läuft (0-5).
+t=5: Wartend: 2(3), 3(8), 4(6), 5(2). Kürzester: Job 5 -> Job 5 läuft (5-7).
+t=7: Wartend: 2(3), 3(8), 4(6). Kürzester: Job 2 -> Job 2 läuft (7-10).
+t=10: Wartend: 3(8), 4(6). Kürzester: Job 4 -> Job 4 läuft (10-16).
+t=16: Wartend: 3(8). -> Job 3 läuft (16-24).
+
+Zeit: 0123456789012345678901234
+Job 1: [XXXXX]................... (0-5)
+Job 5: .....[XX]................. (5-7)
+Job 2: .......[XXX].............. (7-10)
+Job 4: ..........[XXXXXX]........ (10-16)
+Job 3: ................[XXXXXXXX] (16-24)
+
+3. Virtuelles Round Robin (Quantum = 2)
+---------------------------------------
+Ablauf-Trace:
+0-2:  Job 1 (Rest 3). Queue: 2, 1. (Job 2 kam bei 1)
+2-4:  Job 2 (Rest 1). Queue: 1, 3, 4, 2. (3 kam bei 2, 4 kam bei 3)
+4-6:  Job 1 (Rest 1). Queue: 3, 4, 2, 5, 1. (5 kam bei 4)
+6-8:  Job 3 (Rest 6). Queue: 4, 2, 5, 1, 3.
+8-10: Job 4 (Rest 4). Queue: 2, 5, 1, 3, 4.
+10-11: Job 2 (Fertig). Queue: 5, 1, 3, 4.
+11-13: Job 5 (Fertig). Queue: 1, 3, 4.
+13-14: Job 1 (Fertig). Queue: 3, 4.
+14-16: Job 3 (Rest 4). Queue: 4, 3.
+16-18: Job 4 (Rest 2). Queue: 3, 4.
+18-20: Job 3 (Rest 2). Queue: 4, 3.
+20-22: Job 4 (Fertig). Queue: 3.
+22-24: Job 3 (Fertig).
+
+Diagramm (Zeitskala approximiert):
+J1: [XX]..[XX].......[X]..........
+J2: ..[XX]......[X]...............
+J3: ......[XX].......[XX]..[XX]..[XX]
+J4: ........[XX].......[XX]..[XX]....
+J5: ............[XX]..............
+    0 2 4 6 8 0 1 3 4 6 8 0 2 4
+              1     1     2     2

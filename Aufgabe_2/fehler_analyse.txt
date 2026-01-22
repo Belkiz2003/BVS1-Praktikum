@@ -1,0 +1,42 @@
+Aufgabe 2: Dokumentation der Race Conditions
+============================================
+
+Beobachtungen ohne Synchronisation:
+-----------------------------------
+Würde man die Semaphoren (sem_wait/sem_post) im Code entfernen, greifen 
+Producer und Consumer unkoordiniert auf den gemeinsamen Speicher ('buffer') 
+und die Indizes ('in', 'out') zu. Dies führt zu einer "Race Condition".
+
+Typische Fehlerbilder:
+
+1. Überschreiben von Daten (Data Loss)
+   Situation: Der Producer ist schneller als der Consumer.
+   Fehler: Der Producer schreibt Daten in den Puffer und erhöht den Index 'in'.
+           Da er nicht prüft, ob der Puffer voll ist (Semaphore 'empty' fehlt),
+           überschreibt er Daten, die der Consumer noch nicht gelesen hat.
+           Der Ringpuffer "überrundet" sich selbst.
+
+2. Lesen ungültiger Daten (Garbage Read)
+   Situation: Der Consumer ist schneller oder startet zuerst.
+   Fehler: Der Consumer versucht zu lesen, obwohl keine Daten da sind 
+           (Semaphore 'full' fehlt). Er liest veraltete Werte oder Nullen 
+           aus dem Array und inkrementiert 'out'.
+
+3. Inkonsistente Indizes
+   Situation: Theoretisch möglich bei Preemption genau während der Berechnung
+              'in = (in + 1) % 5'.
+   Fehler: Wenn zwei Threads (z.B. zwei Producer) gleichzeitig den Index ändern 
+           würden (hier nicht der Fall, da nur 1 Prod/1 Cons), könnten Schreibvorgänge
+           am selben Index passieren.
+   
+Lösung durch Semaphoren:
+------------------------
+Wie in der Vorlesung (BS_V04) besprochen, nutzen wir drei Semaphoren:
+- 'mutex' (Binärsemaphor): Garantiert exklusiven Zugriff auf die Indizes und das Array.
+  Verhindert, dass Producer und Consumer gleichzeitig schreiben/lesen.
+  
+- 'empty' (Zählsemaphor, Init=5): Blockiert den Producer, wenn der Puffer voll ist.
+  Er muss warten, bis der Consumer Platz geschaffen hat.
+
+- 'full' (Zählsemaphor, Init=0): Blockiert den Consumer, wenn der Puffer leer ist.
+  Er wartet, bis der Producer Daten geliefert hat.
