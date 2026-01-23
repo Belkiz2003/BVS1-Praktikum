@@ -1,0 +1,2 @@
+chmod +x test_signal.sh
+./test_signal.sh

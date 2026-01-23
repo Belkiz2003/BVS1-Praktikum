@@ -1,0 +1,2 @@
+chmod +x test_socket.sh
+./test_socket.sh

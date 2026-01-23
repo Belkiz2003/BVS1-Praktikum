@@ -1,0 +1,2 @@
+chmod +x test_grep.sh
+./test_grep.sh
