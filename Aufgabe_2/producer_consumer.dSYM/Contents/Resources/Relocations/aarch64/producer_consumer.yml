@@ -1,0 +1,5 @@
+---
+triple:          'arm64-apple-darwin'
+binary-path:     '/Users/belkizguldur/Desktop/BVS1 Praktikum/BVS1-Praktikum/Aufgabe_2/producer_consumer'
+relocations:     []
+...
