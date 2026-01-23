@@ -7,11 +7,13 @@
  * Registriert Signal-Handler für SIGINT, SIGTERM und SIGUSR1 mittels sigaction(2).
  * Zählt eingehende Signale hoch und beendet sich nach dem dritten Empfang.
  *
+ * SICHERHEITSHINWEIS:
+ * Im Signal-Handler wird _exit() statt exit() verwendet, um Async-Signal-Safety
+ * zu gewährleisten. printf() wird hier aus pragmatischen Gründen für die Ausgabe
+ * genutzt (in Produktionscode würde man write() bevorzugen).
+ *
  * KOMPILIEREN:
  * gcc -o signal_info signal_info.c
- *
- * AUSFÜHREN (Manuell):
- * ./signal_info
  */
 
 #define _POSIX_C_SOURCE 200809L // POSIX-Standard aktivieren
@@ -22,77 +24,75 @@
 #include <unistd.h>
 #include <string.h>
 
-// Globale Variable für den Zähler.
-// 'volatile sig_atomic_t' ist der einzig sichere Typ für den Zugriff
-// aus einem Signal-Handler heraus (verhindert Race Conditions und Optimierungsfehler).
+/* * Globale Zählervariable.
+ * 'volatile sig_atomic_t' garantiert atomaren Zugriff und verhindert Optimierungsfehler.
+ */
 volatile sig_atomic_t signal_counter = 0;
 
 /*
  * Der Signal-Handler
- * Wird vom Betriebssystem aufgerufen, wenn ein registriertes Signal eintrifft.
  */
 void my_handler(int sig_nr) {
-    // Zähler inkrementieren
+    // 1. Zähler erhöhen
     signal_counter++;
 
-    // Signalnamen bestimmen
-    // Hinweis: In Produktionscode sollte man 'write' statt 'printf' nutzen,
-    // da printf nicht "async-signal-safe" ist. Für diese Übung ist printf jedoch üblich.
-    const char *name = "UNBEKANNT";
+    // 2. Signalnamen bestimmen
+    const char *sig_name = "UNKNOWN";
     switch(sig_nr) {
-        case SIGINT:  name = "SIGINT";  break;
-        case SIGTERM: name = "SIGTERM"; break;
-        case SIGUSR1: name = "SIGUSR1"; break;
+        case SIGINT:  sig_name = "SIGINT";  break;
+        case SIGTERM: sig_name = "SIGTERM"; break;
+        case SIGUSR1: sig_name = "SIGUSR1"; break;
     }
 
-    printf("\n>>> Signal empfangen: %s (Nummer: %d)\n", name, sig_nr);
-    printf(">>> Aktueller Zählerstand: %d\n", signal_counter);
+    // Ausgabe (Signalname und Nummer wie gefordert)
+    printf("\n>>> Signal empfangen: %s (Nummer: %d)\n", sig_name, sig_nr);
+    printf(">>> Globaler Zähler: %d\n", signal_counter);
 
-    // Abbruchbedingung prüfen
+    // 3. Abbruchbedingung prüfen (nach dem 3. Signal)
     if(signal_counter >= 3) {
-        printf(">>> Limit erreicht (3 Signale). Programm beendet sich.\n");
-        exit(0);
+        printf("--> Limit erreicht (3 Signale). Programm beendet sich kontrolliert.\n");
+        
+        // WICHTIG: _exit() nutzen statt exit(), um Deadlocks mit Puffer-Flush zu vermeiden.
+        _exit(EXIT_SUCCESS); 
     }
 }
 
 int main() {
-    printf("--- Prozess gestartet (PID: %d) ---\n", getpid());
+    printf("--- Programm signal_info gestartet (PID: %d) ---\n", getpid());
     printf("Warte auf Signale (SIGINT, SIGTERM, SIGUSR1)...\n");
     printf("Tipp: Nutze 'kill -SIGUSR1 %d' in einem anderen Terminal.\n\n", getpid());
 
     struct sigaction sa;
 
-    // Speicherbereich von sa mit 0 initialisieren
+    // Struktur sicherheitshalber komplett nullen
     memset(&sa, 0, sizeof(sa));
 
-    // Handler-Funktion setzen
+    // Handler setzen
     sa.sa_handler = my_handler;
 
-    // Maske leeren (keine zusätzlichen Signale blockieren während der Handler läuft)
+    // Maske leeren (keine zusätzlichen Signale blockieren)
     sigemptyset(&sa.sa_mask);
 
-    // SA_RESTART sorgt dafür, dass Systemaufrufe (wie read/pause) neu gestartet werden,
-    // falls sie durch ein Signal unterbrochen wurden.
+    // SA_RESTART: Unterbrochene Systemaufrufe (wie read/pause) automatisch neu starten
     sa.sa_flags = SA_RESTART;
 
-    // Registrierung der Signale
-    // Fehlerbehandlung ist wichtig für robuste Systemprogrammierung
+    // Signale registrieren (mit Fehlerbehandlung)
     if (sigaction(SIGINT, &sa, NULL) == -1) {
         perror("Fehler bei SIGINT");
-        exit(1);
+        exit(EXIT_FAILURE);
     }
     if (sigaction(SIGTERM, &sa, NULL) == -1) {
         perror("Fehler bei SIGTERM");
-        exit(1);
+        exit(EXIT_FAILURE);
     }
     if (sigaction(SIGUSR1, &sa, NULL) == -1) {
         perror("Fehler bei SIGUSR1");
-        exit(1);
+        exit(EXIT_FAILURE);
     }
 
-    // Hauptschleife: CPU-schonendes Warten
+    // Endlosschleife: Warten auf Signale
     while(1) {
-        pause(); // Legt den Prozess schlafen, bis ein Signal kommt
+        pause(); // Legt den Prozess schlafen, spart CPU
     }
 
     return 0;

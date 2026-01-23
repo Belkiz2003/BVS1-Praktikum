@@ -1,40 +1,31 @@
 #!/bin/bash
 # DATEI: test_socket.sh
-# ZWECK: Automatisiertes Testen von Server und Client für Aufgabe 5
+# ZWECK: Automatisiertes Testen von Aufgabe 5 (mit write/read)
 
-echo "=== 1. Kompilieren ==="
+echo "--- 1. Kompilieren ---"
 gcc -o echo_server echo_server.c
+if [ $? -ne 0 ]; then echo "Fehler bei Server-Kompilierung"; exit 1; fi
+
 gcc -o echo_client echo_client.c
+if [ $? -ne 0 ]; then echo "Fehler bei Client-Kompilierung"; exit 1; fi
 
-if [ $? -ne 0 ]; then
-    echo "Fehler beim Kompilieren!"
-    exit 1
-fi
-
-echo "=== 2. Server im Hintergrund starten ==="
+echo "--- 2. Server starten ---"
 ./echo_server &
 SERVER_PID=$!
-echo "Server läuft mit PID: $SERVER_PID"
-
-# Kurz warten, damit der Server bereit ist
+echo "Server PID: $SERVER_PID"
 sleep 1
 
 echo ""
-echo "=== 3. Client starten (Simulierte Eingabe) ==="
-# Wir senden den Text "Hallo Betriebssysteme" an den Client,
-# der ihn dann an den Server sendet.
-echo "Hallo Betriebssysteme" | ./echo_client
+echo "--- 3. Client ausführen ---"
+# Wir pipen den Text hinein, damit fgets ihn liest
+echo "Hallo Betriebssysteme!" | ./echo_client
 
 echo ""
-echo "=== 4. Aufräumen ==="
-# Da unser einfacher Server sich nach einer Verbindung beendet,
-# sollte er schon weg sein. Sicherheitshalber prüfen wir das.
+echo "--- 4. Cleanup ---"
 sleep 1
 if ps -p $SERVER_PID > /dev/null; then
-    echo "Server läuft noch, beende ihn..."
     kill $SERVER_PID
-else
-    echo "Server hat sich wie erwartet beendet."
+    echo "Server beendet."
 fi
 
-echo "=== Test beendet ==="
+echo "--- Test Ende ---"

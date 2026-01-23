@@ -4,17 +4,11 @@
  * AUFGABE: 5 (TCP Echo Server)
  *
  * BESCHREIBUNG:
- * Startet einen TCP-Server (IPv4) auf Port 5555.
- * - Erzeugt Socket, bindet ihn an alle Interfaces (INADDR_ANY).
- * - Lauscht auf eingehende Verbindungen (listen).
- * - Akzeptiert eine Verbindung (accept).
- * - Liest Daten vom Client und sendet sie direkt zurück (Echo).
- *
- * KOMPILIEREN:
- * gcc -o echo_server echo_server.c
- *
- * AUSFÜHREN:
- * ./echo_server
+ * Startet einen TCP-Server auf Port 5555.
+ * Liest Daten vom Client mittels read() und sendet sie mittels write() zurück.
+ * * KORREKTUR-INFO:
+ * - Verwendung von write() statt send() gemäß Aufgabenstellung.
+ * - Verwendung von read() statt recv().
  */
 
 #include <stdio.h>
@@ -33,56 +27,67 @@ int main() {
     int addrlen = sizeof(address);
     char buffer[BUFFER_SIZE] = {0};
 
-    // 1. Socket erstellen (IPv4, TCP, Standard-Protokoll)
-    // AF_INET = IPv4
-    // SOCK_STREAM = TCP
+    printf("=== Echo Server gestartet ===\n");
+
+    // 1. Socket erstellen (IPv4, TCP)
     if ((server_fd = socket(AF_INET, SOCK_STREAM, 0)) == 0) {
-        perror("Socket fehlgeschlagen");
+        perror("Socket-Fehler");
         exit(EXIT_FAILURE);
     }
 
-    // Option: Port sofort wiederverwendbar machen (verhindert "Address already in use" Fehler beim Neustart)
+    // Option: Port sofort wiederverwendbar machen
     int opt = 1;
     if (setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt))) {
         perror("setsockopt fehlgeschlagen");
         exit(EXIT_FAILURE);
     }
 
-    // 2. Adresse und Port binden
+    // 2. Adresse binden
+    // WICHTIG: INADDR_ANY und htons() nutzen, wie gefordert.
     address.sin_family = AF_INET;
-    address.sin_addr.s_addr = INADDR_ANY; // Auf allen Netzwerkkarten lauschen
-    address.sin_port = htons(PORT);       // Host-to-Network Short (Byte Order beachten!)
+    address.sin_addr.s_addr = INADDR_ANY; 
+    address.sin_port = htons(PORT);       
 
     if (bind(server_fd, (struct sockaddr *)&address, sizeof(address)) < 0) {
-        perror("Bind fehlgeschlagen");
+        perror("Bind fehlgeschlagen (Port belegt?)");
         exit(EXIT_FAILURE);
     }
 
-    // 3. Auf Verbindungen lauschen (Warteschlange max 3)
+    // 3. Listen (Warteschlange)
     if (listen(server_fd, 3) < 0) {
         perror("Listen fehlgeschlagen");
         exit(EXIT_FAILURE);
     }
 
-    printf("[Server] Gestartet auf Port %d. Warte auf Verbindung...\n", PORT);
+    printf("[Server] Lausche auf Port %d (INADDR_ANY)...\n", PORT);
 
-    // 4. Verbindung akzeptieren (Blockiert, bis Client verbindet)
+    // 4. Verbindung akzeptieren (blockierend)
     if ((client_socket = accept(server_fd, (struct sockaddr *)&address, (socklen_t*)&addrlen)) < 0) {
         perror("Accept fehlgeschlagen");
         exit(EXIT_FAILURE);
     }
 
-    printf("[Server] Client verbunden!\n");
+    printf("[Server] Verbindung akzeptiert.\n");
 
-    // 5. Kommunikation: Daten lesen
-    // read() liefert die Anzahl der gelesenen Bytes zurück
-    int valread = read(client_socket, buffer, BUFFER_SIZE);
+    // 5. Daten lesen und zurückschreiben (Echo)
+    // Verwende read() und write() statt recv()/send()
+    ssize_t valread = read(client_socket, buffer, BUFFER_SIZE - 1);
+    
     if (valread > 0) {
-        printf("[Server] Empfangen: %s", buffer);
+        buffer[valread] = '\0'; // Null-Terminierung sicherstellen
+        printf("[Server] Empfangen: %s", buffer); // buffer enthält meist schon Newline von fgets
 
-        // Daten zurücksenden (Echo)
-        send(client_socket, buffer, valread, 0);
-        printf("[Server] Echo gesendet.\n");
+        // Zurücksenden (Echo)
+        ssize_t valwrite = write(client_socket, buffer, valread);
+        if (valwrite < 0) {
+            perror("Fehler beim Senden (write)");
+        } else {
+            printf("[Server] Echo gesendet (%ld Bytes).\n", valwrite);
+        }
+    } else if (valread == 0) {
+        printf("[Server] Client hat Verbindung geschlossen.\n");
+    } else {
+        perror("Fehler beim Lesen (read)");
     }
 
     // 6. Verbindung schließen
